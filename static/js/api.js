@@ -52,6 +52,12 @@ const SimRailAPI = {
         return await res.json();
     },
 
+    /* MQTT live-waarden (lichte route, alleen backend-cache) */
+    async getMqttLive() {
+        const res = await this._fetchWithTimeout('/api/mqtt_live', { cache: 'no-store' }, 2000);
+        return await res.json();
+    },
+
     /*  ServerTime */
     async getServerTime(server) {
         const res = await this._fetchWithTimeout(`/api/server_time?server=${server}`);

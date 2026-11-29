@@ -14,6 +14,7 @@ from threading import Thread, Lock
 from werkzeug.exceptions import HTTPException
 from log_setup import set_log_context
 from version import __version__
+from mqtt_client import start_mqtt_client, get_snapshot as get_mqtt_snapshot
 
 # ------------------ SETTING ---------------------------
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
@@ -383,7 +384,10 @@ def start_background_loops():
 
     Thread(target=_server_time_refresh_loop, daemon=True).start()
 
-    cache_logger.info("Background loops started for trains/stations/edr/server_time.")
+    # MQTT-lezer (alleen lezen) voor de eigen trein; zonder broker blijft alles op de API
+    start_mqtt_client()
+
+    cache_logger.info("Background loops started for trains/stations/edr/server_time/mqtt.")
 
 def get_cached_or_fetch(cache_key, url, server_id, verify_ssl=True, max_age=None):
 
@@ -852,6 +856,198 @@ def detect_platform_notice(train_num, live_signal_name, final_timetable):
         )
     return notice
 
+# ==========================================================================
+# BAANVAKSNELHEID (trackspeed.db) - koppeling via het eerstvolgende sein
+# ==========================================================================
+trackspeed_logger = logging.getLogger("app.trackspeed")
+
+TRACKSPEED_DB_PATH = os.path.join(DATA_DIR, "trackspeed.db")
+# Alleen bij het opstarten (snelheid in het huidige baanvak nog onbekend) zoeken we
+# één keer verder dan de kaart; daarna volstaat de gewone 10 km-sliert
+TRACKSPEED_STARTUP_LOOKAHEAD_M = 60000
+# Vergeten na zoveel seconden zonder poll voor die trein (volgende keer = opnieuw opstarten)
+TRACKSPEED_STATE_TTL_S = 300
+
+# (server_id, treinnummer) -> {"speed": laatst bekende baanvaksnelheid of None, "ts": laatste poll}
+_TRACKSPEED_STATE = {}
+
+# signal_name (UPPER) -> lijst van punten; 'via' = 'next' of 'prev'
+_TRACKSPEED_INDEX = {"by_next": {}, "by_prev": {}, "mtime": None}
+_TRACKSPEED_INDEX_LOCK = Lock()
+_TRACKSPEED_LOGGED = set()
+
+
+def _load_trackspeed_index():
+    """Laadt trackspeed.db in het geheugen; herlaadt alleen als het bestand gewijzigd is."""
+    try:
+        mtime = os.path.getmtime(TRACKSPEED_DB_PATH)
+    except OSError:
+        if not _TRACKSPEED_INDEX.get("missing_logged"):
+            trackspeed_logger.warning(f"trackspeed.db not found at {TRACKSPEED_DB_PATH} - track speeds disabled")
+            _TRACKSPEED_INDEX.update({"by_next": {}, "by_prev": {}, "mtime": None, "missing_logged": True})
+        return _TRACKSPEED_INDEX
+
+    with _TRACKSPEED_INDEX_LOCK:
+        if _TRACKSPEED_INDEX["mtime"] == mtime:
+            return _TRACKSPEED_INDEX
+
+        try:
+            uri = "file:" + TRACKSPEED_DB_PATH.replace("\\", "/") + "?mode=ro"
+            conn = sqlite3.connect(uri, uri=True, check_same_thread=False)
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute("""
+                SELECT id, line, km, direction, track, speed, speed_prev,
+                       next_signal, dist_to_next_m, prev_signal, dist_from_prev_m, verified
+                FROM speed_points
+                WHERE speed IS NOT NULL
+            """).fetchall()
+            conn.close()
+        except Exception as e:
+            trackspeed_logger.error(f"Failed to read trackspeed.db: {e}")
+            return _TRACKSPEED_INDEX
+
+        by_next, by_prev = {}, {}
+        for r in rows:
+            rec = {
+                "id": r["id"],
+                "line": r["line"],
+                "km": r["km"],
+                "direction": r["direction"],
+                "track": r["track"],
+                "speed": int(r["speed"]),
+                "speed_prev": int(r["speed_prev"]) if r["speed_prev"] is not None else None,
+                "verified": bool(r["verified"]),
+            }
+            if r["next_signal"] and r["dist_to_next_m"] is not None:
+                by_next.setdefault(r["next_signal"].strip().upper(), []).append(
+                    {**rec, "offset": float(r["dist_to_next_m"])})
+            if r["prev_signal"] and r["dist_from_prev_m"] is not None:
+                by_prev.setdefault(r["prev_signal"].strip().upper(), []).append(
+                    {**rec, "offset": float(r["dist_from_prev_m"]),
+                     # Bekend next_signal: punt alleen via prev gebruiken als dat sein ook in de sliert zit
+                     "next_key": r["next_signal"].strip().upper() if r["next_signal"] else None})
+
+        _TRACKSPEED_INDEX.update({"by_next": by_next, "by_prev": by_prev, "mtime": mtime, "missing_logged": False})
+        trackspeed_logger.info(
+            f"[{datetime.now().strftime('%H:%M:%S')}] Track speed index (re)loaded: "
+            f"{len(rows)} points, {len(by_next)} next-signals, {len(by_prev)} prev-signals"
+        )
+        return _TRACKSPEED_INDEX
+
+
+def build_speed_elements(chain):
+    """
+    Bouwt 'speed_change'-elementen langs de seinketen.
+    - Primair via next_signal: punt ligt vóór het sein -> dist = sein.dist - dist_to_next_m
+    - Anders via prev_signal: punt ligt na het sein  -> dist = sein.dist + dist_from_prev_m
+    - Punten blijven zoals in het bestand (Vp en Vl worden niet samengevoegd).
+    Seininformatie wordt niet aangepast of afgeleid.
+    """
+    idx = _load_trackspeed_index()
+    by_next, by_prev = idx["by_next"], idx["by_prev"]
+    if not by_next and not by_prev:
+        return []
+
+    signals = [s for s in chain if s.get("type") == "signal"]
+    names_in_chain = {str(s["name"]).strip().upper() for s in signals}
+
+    found = {}  # punt-id -> element (eerste koppeling wint; next gaat vóór prev)
+    for via, index in (("next", by_next), ("prev", by_prev)):
+        for sig in signals:
+            key = str(sig["name"]).strip().upper()
+            for p in index.get(key, []):
+                if p["id"] in found:
+                    continue
+                # Via prev: als het punt een next_signal heeft dat níet op onze route ligt,
+                # hoort het punt bij een andere route (bv. tegenrichting of ander spoor)
+                if via == "prev" and p.get("next_key") and p["next_key"] not in names_in_chain:
+                    continue
+                dist = sig["dist"] - p["offset"] if via == "next" else sig["dist"] + p["offset"]
+                found[p["id"]] = {
+                    "type": "speed_change",
+                    "name": f"L{p['line']} km {p['km']}",
+                    "dist": int(round(dist)),
+                    "to": p["speed"],
+                    "from": p["speed_prev"],
+                    "line": p["line"],
+                    "km": p["km"],
+                    "direction": p["direction"],
+                    "track": p["track"],
+                    "verified": p["verified"],
+                    "signal": sig["name"],
+                    "via": via,
+                    "_key": (key, p["line"], p["km"], p["direction"]),
+                }
+
+    # Richting per lijn: punten van de tegenrichting (verkeerd gekoppeld op emplacementen) weglaten.
+    # Alleen bij een duidelijke meerderheid; anders alles laten staan.
+    per_line = {}
+    for el in found.values():
+        per_line.setdefault(el["line"], {}).setdefault(el["direction"], 0)
+        per_line[el["line"]][el["direction"]] += 1
+    major = {}
+    for line, counts in per_line.items():
+        ranked = sorted(counts.items(), key=lambda kv: kv[1], reverse=True)
+        if len(ranked) > 1 and ranked[0][1] > ranked[1][1]:
+            major[line] = ranked[0][0]
+    for pid, el in list(found.items()):
+        if el["line"] in major and el["direction"] != major[el["line"]]:
+            log_key = ("direction", pid, el["signal"])
+            if log_key not in _TRACKSPEED_LOGGED:
+                _TRACKSPEED_LOGGED.add(log_key)
+                trackspeed_logger.info(
+                    f"[{datetime.now().strftime('%H:%M:%S')}] Track speed point line {el['line']} km {el['km']} "
+                    f"({el['direction']}, {el['track']}) via {el['signal']} skipped - route runs "
+                    f"{major[el['line']]} on this line"
+                )
+            del found[pid]
+
+    elements = sorted(found.values(), key=lambda e: e["dist"])
+    for el in elements:
+        el.pop("_key", None)
+    return elements
+
+
+def _derive_track_speed(speed_elements):
+    """Huidige baanvaksnelheid: 'to' van het laatst gepasseerde punt, anders 'from' van het eerstvolgende."""
+    passed = [e for e in speed_elements if e["dist"] <= 0]
+    if passed:
+        return max(passed, key=lambda e: e["dist"])["to"]
+    ahead = sorted((e for e in speed_elements if e["dist"] > 0), key=lambda e: e["dist"])
+    if ahead and ahead[0]["from"] is not None:
+        return ahead[0]["from"]
+    return None
+
+
+def resolve_track_speed(state_key, speed_elements, start_signal, start_dist, start_speed):
+    """
+    Bepaalt de laatst bekende baanvaksnelheid voor deze trein (terugvaloptie voor de frontend).
+    Alleen als die nog nooit bekend was (opstarten) wordt één keer verder gezocht dan 10 km.
+    """
+    now = time.time()
+    for k in [k for k, v in _TRACKSPEED_STATE.items() if now - v["ts"] > TRACKSPEED_STATE_TTL_S]:
+        del _TRACKSPEED_STATE[k]
+
+    state = _TRACKSPEED_STATE.get(state_key)
+    speed = _derive_track_speed(speed_elements)
+
+    if speed is None and state is None:
+        # Opstarten: verder vooruit zoeken naar het eerstvolgende punt (speed_prev)
+        ext_chain = build_radar_path(start_signal, start_dist, start_speed,
+                                     view_range_meters=TRACKSPEED_STARTUP_LOOKAHEAD_M)
+        speed = _derive_track_speed(build_speed_elements(ext_chain))
+        trackspeed_logger.info(
+            f"[{datetime.now().strftime('%H:%M:%S')}] Train {state_key[1]}: startup track speed search "
+            f"({TRACKSPEED_STARTUP_LOOKAHEAD_M // 1000} km) -> {speed if speed is not None else 'unknown'}"
+        )
+
+    if state is None:
+        state = _TRACKSPEED_STATE[state_key] = {"speed": None, "ts": now}
+    state["ts"] = now
+    if speed is not None:
+        state["speed"] = speed
+    return state["speed"]
+
 # -------------------- ROUTES --------------------
 
 @app.errorhandler(Exception)
@@ -952,6 +1148,11 @@ def health_check():
         "overall": overall_status,
         "details": results
     })
+
+@app.route('/api/mqtt_live')
+def mqtt_live():
+    # Lichte route: alleen de laatste MQTT-waarden, geen API-aanroepen
+    return jsonify(get_mqtt_snapshot())
 
 @app.route('/api/servers')
 def get_servers():
@@ -1418,6 +1619,7 @@ def get_train_data():
             platform_logger.error(f"Error detecting platform change: {e}\n{traceback.format_exc()}")
 
         berekende_seinen = []
+        track_speed_fallback = None
         if live_signal_name:
             radar_logger.debug(f"Live signal: {live_signal_name} at {live_signal_dist}m. Calculating chain...")
             berekende_seinen = build_radar_path(
@@ -1489,6 +1691,22 @@ def get_train_data():
             except Exception as e:
                 platform_logger.error(f"Error building platform elements: {e}\n{traceback.format_exc()}")
 
+            # --- BAANVAKSNELHEID (trackspeed.db, gekoppeld via seinen in dezelfde 10 km-sliert) ---
+            try:
+                speed_elements = build_speed_elements(berekende_seinen)
+                if speed_elements:
+                    radar_logger.debug(
+                        f"Speed changes on radar: "
+                        f"{[(s['dist'], s['from'], s['to'], s['signal']) for s in speed_elements]}"
+                    )
+                track_speed_fallback = resolve_track_speed(
+                    (server_id, str(train_num)), speed_elements,
+                    live_signal_name, live_signal_dist, live_signal_speed
+                )
+                berekende_seinen.extend(speed_elements)
+            except Exception as e:
+                trackspeed_logger.error(f"Error building speed elements: {e}\n{traceback.format_exc()}")
+
             # Sorteer de sliert opnieuw zodat seinen en treinen op volgorde van afstand staan
             berekende_seinen.sort(key=lambda x: x['dist'])
 
@@ -1511,7 +1729,8 @@ def get_train_data():
                 "speed": live_signal_speed
             } if live_signal_name else None,
             "map_elements": berekende_seinen,
-            "platform_notice": platform_notice
+            "platform_notice": platform_notice,
+            "track_speed_fallback": track_speed_fallback
         })
 
     except Exception as e:

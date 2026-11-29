@@ -1,6 +1,7 @@
 import tkinter as tk
 from tkinter import ttk, scrolledtext, filedialog, messagebox
 import threading
+import re
 import logging
 import os
 import shutil
@@ -9,9 +10,12 @@ import subprocess
 import sys
 import webbrowser
 
+import tempfile
+
 import requests
 
 from update_checker import check_for_update
+import self_updater
 from version import __version__
 from log_setup import set_debug_logging
 
@@ -455,6 +459,38 @@ def _format_size(num_bytes):
     return f"{num_bytes / (1024 * 1024):.1f} MB"
 
 
+def _render_release_notes(text_widget, markdown):
+    """Zet GitHub-markdown eenvoudig om naar opgemaakte tekst in een tk.Text:
+    koppen vet, opsommingen met bullet, **vet**/`code`/[link](url) als platte tekst."""
+    def clean(s):
+        s = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", s)   # [tekst](url) -> tekst
+        s = re.sub(r"(\*\*|__)(.+?)\1", r"\2", s)          # **vet** -> vet
+        s = re.sub(r"`([^`]+)`", r"\1", s)                  # `code` -> code
+        return s
+
+    blank = False
+    for raw in markdown.replace("\r\n", "\n").split("\n"):
+        line = raw.rstrip()
+        if not line.strip():
+            # Hooguit één lege regel achter elkaar
+            if not blank and text_widget.index("end-1c") != "1.0":
+                text_widget.insert("end", "\n")
+            blank = True
+            continue
+        blank = False
+        stripped = line.lstrip()
+        heading = re.match(r"^#{1,6}\s+(.*)", stripped)
+        bullet = re.match(r"^[-*+]\s+(.*)", stripped)
+        if heading:
+            text_widget.insert("end", clean(heading.group(1)) + "\n", "heading")
+        elif bullet:
+            # Ingesprongen opsomming (sub-bullet) iets verder inspringen
+            tag = "subbullet" if len(line) - len(stripped) >= 2 else "bullet"
+            text_widget.insert("end", "•  " + clean(bullet.group(1)) + "\n", tag)
+        else:
+            text_widget.insert("end", clean(stripped) + "\n")
+
+
 class UpdatePopup(tk.Toplevel):
     """Modale popup die meldt dat er een nieuwe versie is, met 'Update'
     (download direct de nieuwste release van GitHub) en 'Not now' (sluiten).
@@ -470,6 +506,14 @@ class UpdatePopup(tk.Toplevel):
         self._cancel = threading.Event()
         self._downloading = False
         self._downloaded_path = None
+        # Geïnstalleerde exe + zip-release: zelf installeren i.p.v. alleen downloaden
+        self._auto_install = bool(
+            self_updater.is_frozen() and self.asset and self.asset["name"].lower().endswith(".zip")
+        )
+        self._plan = None
+        self.notes = (result.get("notes") or "").strip()
+        if self.notes:
+            self.WIDTH = 520  # ruimte voor de release notes
 
         self.title("Update available")
         self.configure(bg=COLOR_BG)
@@ -540,7 +584,16 @@ class UpdatePopup(tk.Toplevel):
             ttk.Label(cell, text=caption or " ", style="Muted.Card.TLabel").pack(anchor="w")
             ttk.Label(cell, text=value, style=style).pack(anchor="w")
 
-        if self.asset:
+        if self.notes:
+            self._build_release_notes(card)
+
+        if self.asset and self._auto_install:
+            body = (
+                f"Click Update to download {self.asset['name']} "
+                f"({_format_size(self.asset['size'])}) from GitHub. SimTim will "
+                f"restart automatically."
+            )
+        elif self.asset:
             body = (
                 f"Click Update to download {self.asset['name']} "
                 f"({_format_size(self.asset['size'])}) directly from GitHub "
@@ -575,6 +628,36 @@ class UpdatePopup(tk.Toplevel):
         )
         self.not_now_btn.pack(side="right", padx=(0, 8))
 
+    def _build_release_notes(self, card):
+        """Release notes van GitHub in een scrollbaar, alleen-lezen tekstvak."""
+        ttk.Label(card, text="WHAT'S NEW", style="Muted.Card.TLabel").pack(anchor="w", padx=16)
+
+        box = tk.Frame(card, bg=COLOR_CARD_BORDER)
+        box.pack(fill="x", padx=16, pady=(4, 12))
+        inner = tk.Frame(box, bg=COLOR_BG)
+        inner.pack(fill="both", expand=True, padx=1, pady=1)
+
+        text = tk.Text(
+            inner, height=10, wrap="word", bg=COLOR_BG, fg=COLOR_TEXT, font=FONT_MUTED,
+            relief="flat", borderwidth=0, highlightthickness=0, padx=10, pady=8,
+            cursor="arrow", insertwidth=0,
+        )
+        scroll = ttk.Scrollbar(inner, orient="vertical", command=text.yview)
+        text.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        text.pack(side="left", fill="both", expand=True)
+
+        text.tag_configure("heading", font=FONT_SECTION, foreground=COLOR_TEXT, spacing1=4, spacing3=2)
+        text.tag_configure("bullet", lmargin1=4, lmargin2=18, foreground=COLOR_TEXT_MUTED)
+        text.tag_configure("subbullet", lmargin1=20, lmargin2=34, foreground=COLOR_TEXT_MUTED)
+        _render_release_notes(text, self.notes)
+        text.configure(state="disabled")  # alleen lezen
+
+        # Korte notes: tekstvak niet hoger maken dan nodig
+        lines = int(text.index("end-1c").split(".")[0])
+        if lines < 10:
+            text.configure(height=max(lines, 3))
+
     def _draw_logo(self, canvas):
         """Zelfde logo als in de kop van het hoofdvenster, met monogram-fallback."""
         if os.path.exists(LOGO_PATH):
@@ -602,6 +685,8 @@ class UpdatePopup(tk.Toplevel):
 
     # ---------- Knoppen ----------
     def _handle_not_now(self):
+        if self._plan:
+            return  # installatie is al gestart: niet meer annuleren
         if self._downloading:
             # Lopende download afbreken; de worker ruimt het .part-bestand op
             self._cancel.set()
@@ -610,6 +695,9 @@ class UpdatePopup(tk.Toplevel):
         self.destroy()
 
     def _handle_update(self):
+        if self._plan:
+            self._install_and_restart()
+            return
         if self._downloaded_path:
             self._open_download_folder()
             return
@@ -629,7 +717,9 @@ class UpdatePopup(tk.Toplevel):
         self.progress_frame.pack(fill="x", padx=16, pady=(0, 16))
         self._refit_height()
 
-        dest = os.path.join(_downloads_dir(), self.asset["name"])
+        # Automatisch installeren: naar een tijdelijke map; anders naar Downloads
+        target_dir = tempfile.mkdtemp(prefix="SimTim_download_") if self._auto_install else _downloads_dir()
+        dest = os.path.join(target_dir, self.asset["name"])
         logger.info(f"Downloading update {self.asset['name']} to {dest}")
         threading.Thread(target=self._download_worker, args=(self.asset["url"], dest), daemon=True).start()
 
@@ -655,6 +745,23 @@ class UpdatePopup(tk.Toplevel):
 
             os.replace(part, dest)
             logger.info(f"Update downloaded: {dest}")
+
+            if self._auto_install:
+                # Uitpakken en plan maken (nog niets in de installatiemap aanraken)
+                try:
+                    plan = self_updater.prepare_update(dest, self.result["latest"])
+                except (ValueError, OSError) as e:
+                    logger.error(f"Update could not be prepared: {e}")
+                    self.after(0, self._on_download_failed, f"update could not be prepared ({e})")
+                    return
+                finally:
+                    try:
+                        os.remove(dest)  # zip is uitgepakt (of onbruikbaar)
+                    except OSError:
+                        pass
+                self.after(0, self._on_ready_to_install, plan)
+                return
+
             self.after(0, self._on_download_done, dest)
         except (requests.RequestException, OSError) as e:
             logger.error(f"Update download failed: {e}")
@@ -689,6 +796,32 @@ class UpdatePopup(tk.Toplevel):
         self.update_btn.config(state="normal", text="Open folder")
         self.not_now_btn.config(text="Close")
         self._refit_height()
+
+    def _on_ready_to_install(self, plan):
+        """Download + uitpakken klaar: zonder verdere vraag installeren en herstarten."""
+        if not self.winfo_exists():
+            return
+        self._downloading = False
+        self._plan = plan
+        self.progress["value"] = 100
+        self.progress_label.config(text=f"Restarting {plan['current_exe']}...", foreground=COLOR_SUCCESS)
+        self.update_btn.config(state="disabled", text="Restarting...")
+        self.not_now_btn.config(state="disabled")
+        self._refit_height()
+        # Korte pauze zodat de melding zichtbaar is, daarna afsluiten en laten vervangen
+        self.after(1500, self._install_and_restart)
+
+    def _install_and_restart(self):
+        try:
+            self_updater.launch_updater(self._plan, __version__)
+        except OSError as e:
+            logger.error(f"Could not start updater: {e}")
+            self._on_download_failed(f"could not start updater ({e})")
+            return
+        # SimTim afsluiten: de updater wacht hierop en start daarna de nieuwe versie
+        self.grab_release()
+        self.destroy()
+        self.parent._on_close()
 
     def _on_download_failed(self, error):
         if not self.winfo_exists():

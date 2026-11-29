@@ -17,6 +17,9 @@ const SimRailUI = {
     _autoScrollLocked: true,
     _mapViewRange: 5000, 
     _lastMapData: null, 
+    _trackSpeedMemo: { train: null, speed: null }, // laatst bekende baanvaksnelheid per trein
+    // Seinbeperking: snelheid van het laatst gepasseerde sein, geldt tot het volgende sein
+    _signalRestriction: { train: null, lastSignal: null, lastSpeed: null, restriction: null },
 
     /* Update wifi-indicator status */
     setStatus(status) {
@@ -108,6 +111,8 @@ const SimRailUI = {
 
         // Kaart leegmaken en cache wissen, zodat de knipper-loop niets oud meer tekent
         this._lastMapData = null;
+        this._trackSpeedMemo = { train: null, speed: null };
+        this._signalRestriction = { train: null, lastSignal: null, lastSpeed: null, restriction: null };
         const canvas = document.getElementById('mapCanvas');
         if (canvas) {
             const ctx = canvas.getContext('2d');
@@ -443,6 +448,9 @@ renderMap(data) {
 
         ctx.clearRect(0, 0, cssWidth, cssHeight);
 
+        // Baanvaksnelheid (huidig + wijzigingen vooruit), één keer per frame
+        const trackSpeed = this._computeTrackSpeeds(data);
+
         ctx.strokeStyle = document.body.getAttribute('data-theme') === 'day' ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.1)';
         ctx.lineWidth = 1;
         ctx.font = '10px Arial';
@@ -575,6 +583,15 @@ renderMap(data) {
         if (data.map_elements) {
             const absOverrides = this._computeAbsCascade(data.map_elements);
 
+            // Haltenamen: alleen bij perrons die NIET aan een emplacementsein hangen
+            // (emplacementen houden hun eigen vak met afkorting). Eén naam per halte.
+            const emplacementSignals = new Set(
+                data.map_elements
+                    .filter(e => e.type === 'signal' && e.is_emplacement)
+                    .map(e => e.name)
+            );
+            const labeledHalts = new Set();
+
             data.map_elements.forEach(el => {
                 const y = trainY - (el.dist * pixelsPerMeter);
                 if (y < 0) return;
@@ -601,6 +618,21 @@ renderMap(data) {
                     ctx.fillStyle = getComputedStyle(document.body)
                         .getPropertyValue('--accent-color').trim() || '#ffcc00';
                     ctx.fillRect(x, yTop, PLATFORM_WIDTH, yBottom - yTop);
+
+                    // Haltenaam (alleen haltes zonder emplacement), midden van het zichtbare perrondeel
+                    if (el.name && !emplacementSignals.has(el.signal) && !labeledHalts.has(el.name)) {
+                        labeledHalts.add(el.name);
+                        ctx.save();
+                        ctx.font = '0.7Em "Courier New", Courier, monospace';
+                        ctx.fillStyle = getComputedStyle(document.body)
+                            .getPropertyValue('--text-muted').trim() || '#888888';
+                        ctx.textBaseline = 'middle';
+                        // Altijd links van het spoor, rechts uitgelijnd tegen de linker perronpositie
+                        const leftEdge = centerX - trackHalf - PLATFORM_GAP - PLATFORM_WIDTH;
+                        ctx.textAlign = 'right';
+                        ctx.fillText(el.name, leftEdge - 6, (yTop + yBottom) / 2);
+                        ctx.restore();
+                    }
                 }
                 else if (el.type === 'signal') {
                     // 1. De montagesteun
@@ -618,7 +650,10 @@ renderMap(data) {
 
                     const isPassedSignal = el.dist < 0;
 
-                    const absOverride = absOverrides.get(el);
+                    // MQTT kan een seinbeeld afdwingen (bv. geel bij Vmax + volgend sein rood)
+                    const absOverride = el.aspect_override
+                        ? { mode: el.aspect_override }
+                        : absOverrides.get(el);
 
                     if (isPassedSignal) {
                         dotColor = '#fc1010';
@@ -629,6 +664,8 @@ renderMap(data) {
                             dotColor = '#facc15';
                         } else if (absOverride.mode === 'flash-green') {
                             dotColor = isFlashOn() ? '#008000' : '#2a2a2a';
+                        } else if (absOverride.mode === 'flash-yellow') {
+                            dotColor = isFlashOn() ? '#facc15' : '#2a2a2a';
                         } else if (absOverride.mode === 'green') {
                             dotColor = '#008000';
                         }
@@ -706,37 +743,54 @@ renderMap(data) {
                 // SPEED CHANGE-LAAG
                 // ==================================================================
                 else if (el.type === 'speed_change') {
-                    // Links van het spoor, spiegel van de montagesteun aan de rechterkant
-                    const shieldX = centerX - 20;
-                    const isIncrease = el.to > el.from;
-                    const triangleColor = getComputedStyle(document.body)
-                        .getPropertyValue('--accent-color').trim() || '#facc15';
-                    const textColor = getComputedStyle(document.body)
-                        .getPropertyValue('--text-color').trim() || '#e2e8f0';
+                    // Alleen wijzigingen vóór de trein die voor déze trein iets veranderen
+                    const info = trackSpeed.drawable.get(el);
+                    if (!info) return;
+
+                    const isIncrease = info.to > info.from;
+                    const isDay = document.body.getAttribute('data-theme') === 'day';
+
+                    // 1. Steun naar links, spiegel van de seinsteun
+                    ctx.strokeStyle = isDay ? '#333' : '#444';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(centerX, y);
+                    ctx.lineTo(centerX - 40, y);
+                    ctx.stroke();
 
                     ctx.save();
-
-                    // Driehoek: punt omhoog bij toename, omlaag bij afname
-                    ctx.beginPath();
-                    if (isIncrease) {
-                        ctx.moveTo(shieldX, y - 6);
-                        ctx.lineTo(shieldX - 6, y + 5);
-                        ctx.lineTo(shieldX + 6, y + 5);
-                    } else {
-                        ctx.moveTo(shieldX, y + 6);
-                        ctx.lineTo(shieldX - 6, y - 5);
-                        ctx.lineTo(shieldX + 6, y - 5);
-                    }
-                    ctx.closePath();
-                    ctx.fillStyle = triangleColor;
-                    ctx.fill();
-
-                    // Snelheid: spoorwegconventie, gedeeld door 10 (100 km/h -> "10")
-                    ctx.font = 'bold 11px "Courier New", Courier, monospace';
                     ctx.textAlign = 'right';
+                    const textX = centerX - 52;
+
+                    // 2. Snelheid (zelfde stijl als de seinsnelheid)
+                    ctx.font = '0.8Em "Courier New", Courier, monospace';
                     ctx.textBaseline = 'middle';
-                    ctx.fillStyle = textColor;
-                    ctx.fillText(String(Math.round(el.to / 10)), shieldX - 10, y);
+                    ctx.fillStyle = isDay ? '#333333' : '#bbbbbb';
+                    const speedText = info.to + ' km/h';
+                    ctx.fillText(speedText, textX, y);
+
+                    // 3. Driehoek links van de tekst: groen omhoog = verhoging, geel omlaag = verlaging
+                    const triX = textX - ctx.measureText(speedText).width - 14;
+                    if (info.from !== null) {
+                        ctx.beginPath();
+                        if (isIncrease) {
+                            ctx.moveTo(triX, y - 7);
+                            ctx.lineTo(triX - 7, y + 5);
+                            ctx.lineTo(triX + 7, y + 5);
+                        } else {
+                            ctx.moveTo(triX, y + 7);
+                            ctx.lineTo(triX - 7, y - 5);
+                            ctx.lineTo(triX + 7, y - 5);
+                        }
+                        ctx.closePath();
+                        ctx.fillStyle = isIncrease ? '#008000' : '#facc15';
+                        ctx.fill();
+                    }
+
+                    // 4. Afstand tot de wijziging
+                    ctx.font = '0.7Em "Courier New", Courier, monospace';
+                    ctx.fillStyle = '#888888';
+                    ctx.fillText(el.dist + 'm', textX, y + 18);
 
                     ctx.restore();
                 }
@@ -801,14 +855,130 @@ renderMap(data) {
         ctx.fillStyle = '#00aaff';
         ctx.fillRect(centerX - 6, trainY, 12, 20);
 
+        // Databron linksonder (boven Vmax): API of MQTT
+        const sourceLabel = data._source === 'MQTT' ? 'MQTT' : 'API';
+        ctx.font = 'bold 0.75em "Courier New", Courier, monospace';
+        ctx.textAlign = 'left';
+        ctx.fillStyle = sourceLabel === 'MQTT' ? '#00aaff' : '#888888';
+        ctx.fillText(sourceLabel, 10, cssHeight - 26);
+
+        // Baanvaksnelheid helemaal linksonder, onder de databron (begrensd op de Vmax van de trein)
+        ctx.fillStyle = document.body.getAttribute('data-theme') === 'day' ? '#333333' : '#bbbbbb';
+        ctx.fillText(`Vmax: ${trackSpeed.effective !== null ? trackSpeed.effective : '-'}`, 10, cssHeight - 10);
+
         // Melding als de API geen volgend sein meestuurt (bovenop de kaart)
         this._drawSignalLossBanner(ctx, cssWidth);
     },
 
     /**
+     * BAANVAKSNELHEID
+     * ================
+     * Huidige baanvaksnelheid en de te tekenen snelheidswijzigingen, begrensd op de Vmax van de trein.
+     *  - Huidig: 'to' van het laatst gepasseerde punt (dist <= 0);
+     *            anders 'from' (speed_prev) van het eerstvolgende punt;
+     *            anders de laatst bekende waarde voor deze trein (frontend),
+     *            anders track_speed_fallback van de backend (zoekt bij het opstarten één keer verder).
+     *  - Wijzigingen vóór de trein worden achter elkaar doorgerekend; een wijziging die
+     *    na begrenzing niets verandert (bv. 160 -> 200 bij een trein van 120) wordt niet getekend.
+     *  - Effectief (Vmax linksonder): laagste van baanvaksnelheid, seinbeperking en Vmax trein.
+     *    De getekende wijzigingen blijven baanvaksnelheden (de seinbeperking telt daar niet mee).
+     * Retourneert { current, raw, trainVmax, restriction, effective, limitedBySignal,
+     *              drawable: Map<element, {from, to}> }.
+     */
+    _computeTrackSpeeds(data) {
+        const drawable = new Map();
+        const tv = data && data.train_info && data.train_info.technical
+            ? Number(data.train_info.technical.vmax) : NaN;
+        const trainVmax = Number.isFinite(tv) && tv > 0 ? tv : null;
+        const cap = (v) => (v === null || v === undefined) ? null : (trainVmax ? Math.min(v, trainVmax) : v);
+
+        const points = ((data && data.map_elements) || [])
+            .filter(el => el.type === 'speed_change')
+            .sort((a, b) => a.dist - b.dist);
+
+        const passed = points.filter(p => p.dist <= 0);
+        const ahead = points.filter(p => p.dist > 0);
+
+        let raw = null;
+        if (passed.length) raw = passed[passed.length - 1].to;
+        else if (ahead.length && ahead[0].from !== null && ahead[0].from !== undefined) raw = ahead[0].from;
+
+        // Onthouden per trein: overbrugt stukken zonder punt in de buurt
+        const train = data ? data.train_num : null;
+        if (this._trackSpeedMemo.train !== train) this._trackSpeedMemo = { train, speed: null };
+        if (raw !== null) this._trackSpeedMemo.speed = raw;
+        else raw = this._trackSpeedMemo.speed;
+        if (raw === null && data && typeof data.track_speed_fallback === 'number') raw = data.track_speed_fallback;
+
+        const current = raw !== null ? cap(raw) : null;
+
+        // Wijzigingen vóór de trein, achter elkaar vanaf de huidige snelheid
+        let prev = current;
+        for (const p of ahead) {
+            const to = cap(p.to);
+            const from = prev !== null ? prev : cap(p.from);
+            if (to === null || from === to) {
+                if (to !== null) prev = to;
+                continue;
+            }
+            drawable.set(p, { from, to }); // from === null: richting onbekend, geen driehoek
+            prev = to;
+        }
+
+        // Seinbeperking bijwerken en combineren met de baanvaksnelheid
+        const restriction = this._updateSignalRestriction(data);
+        const candidates = [current, restriction].filter(v => v !== null && v !== undefined);
+        const effective = candidates.length ? cap(Math.min(...candidates)) : null;
+        const limitedBySignal = restriction !== null && effective !== null
+            && effective === cap(restriction) && (current === null || effective < current);
+
+        return { current, raw, trainVmax, restriction, effective, limitedBySignal, drawable };
+    },
+
+    /**
+     * SEINBEPERKING
+     * ==============
+     * Onthoudt de snelheid van het sein vóór de trein (data.signal; bij MQTT het gekoppelde sein).
+     * Wordt een ánder sein het sein vóór de trein, dan is het vorige gepasseerd:
+     *   - snelheid getal > 0 -> beperking tot het volgende sein (bv. 100)
+     *   - 'Vmax'             -> geen beperking meer (baanvaksnelheid geldt weer)
+     *   - 0 of onbekend      -> geen beperking (het sein is vlak voor passeren nog vrijgekomen)
+     * Een sprong terug (bron wisselt van MQTT naar API, die nog het vorige sein meldt) telt niet als passeren.
+     */
+    _updateSignalRestriction(data) {
+        const train = data ? data.train_num : null;
+        let st = this._signalRestriction;
+        if (st.train !== train) {
+            st = this._signalRestriction = { train, lastSignal: null, lastSpeed: null, restriction: null };
+        }
+
+        const sig = data && data.signal;
+        if (!sig || !sig.name) return st.restriction; // geen seindata: laatste stand vasthouden
+
+        if (st.lastSignal && sig.name !== st.lastSignal) {
+            const els = (data.map_elements || []).filter(el => el.type === 'signal');
+            const oldEl = els.find(el => el.name === st.lastSignal);
+            const newEl = els.find(el => el.name === sig.name);
+            const jumpedBack = oldEl && newEl && oldEl.dist > newEl.dist;
+
+            // Terugsprong: het verste sein blijven volgen (anders gaat de snelheid daarvan verloren)
+            if (jumpedBack) return st.restriction;
+
+            const passedSpeed = st.lastSpeed;
+            st.restriction = (typeof passedSpeed === 'number' && passedSpeed > 0) ? passedSpeed : null;
+            console.log(`[TrackSpeed] ${new Date().toLocaleTimeString([], { hour12: false })} Passed ${st.lastSignal} `
+                + `(${passedSpeed}) -> signal restriction ${st.restriction !== null ? st.restriction + ' km/h' : 'none'}`);
+        }
+
+        st.lastSignal = sig.name;
+        st.lastSpeed = sig.speed; // laatst bekende snelheid vóór het passeren
+        return st.restriction;
+    },
+
+    /**
      * ABS-BLOKCASCADE
      * ================
-     * Retourneert een Map<element, {mode: 'red'|'yellow'|'flash-green'|'green'}>.
+     * Retourneert een Map<element, {mode: 'red'|'yellow'|'flash-yellow'|'flash-green'|'green'}>.
      */
     _computeAbsCascade(mapElements) {
         const overrides = new Map();
@@ -836,7 +1006,35 @@ renderMap(data) {
         // voor ABS-seinen die de backend nog niet live heeft kunnen invullen.
         signals.forEach((sig, i) => {
             const isAbsSein = sig.is_abs === true || sig.is_abs === 1 || sig.is_abs === 'yes' || sig.is_abs === 'ja';
+
+            // MQTT heeft het seinbeeld al exact bepaald: niet overschrijven
+            if (sig.aspect_override) return;
+
+            // Blok bezet -> het sein vóór dat blok is rood, ABS of niet (ook emplacementseinen).
+            // Alleen als we de snelheid van het sein zelf niet kennen; een echte API/MQTT-waarde gaat voor.
+            if (sig.speed === 32767 && ownBlockOccupied[i]) {
+                overrides.set(sig, { mode: 'red' });
+                return;
+            }
+
+            // De rest van de cascade (geel / groen knipperend / groen) alleen voor ABS-seinen:
+            // een onbekend emplacementsein kan ook een snelheidsbeperking tonen, dat raden we niet.
             if (!isAbsSein) return;
+
+            // 'Vmax' uit de API (SignalInFrontSpeed 32767) zegt alleen "geen beperking hier".
+            // Ook een geel sein (stop bij het volgende) of groen knipperend geeft Vmax,
+            // dus kijken we ook hier naar de volgende seinen.
+            if (sig.speed === 'Vmax') {
+                if (signals[i + 1] && isRed[i + 1]) {
+                    overrides.set(sig, { mode: 'yellow' });
+                } else if (signals[i + 1] && (signals[i + 1].speed === 40 || signals[i + 1].speed === 60)) {
+                    // Volgend sein 40 of 60 km/h -> geel knipperend
+                    overrides.set(sig, { mode: 'flash-yellow' });
+                } else if (signals[i + 2] && isRed[i + 2]) {
+                    overrides.set(sig, { mode: 'flash-green' });
+                }
+                return;
+            }
 
             const isUnknown = sig.speed === 32767;
             if (!isUnknown) return;
@@ -847,6 +1045,10 @@ renderMap(data) {
             }
             if (signals[i + 1] && isRed[i + 1]) {
                 overrides.set(sig, { mode: 'yellow' });
+                return;
+            }
+            if (signals[i + 1] && (signals[i + 1].speed === 40 || signals[i + 1].speed === 60)) {
+                overrides.set(sig, { mode: 'flash-yellow' });
                 return;
             }
             if (signals[i + 2] && isRed[i + 2]) {
@@ -871,13 +1073,13 @@ renderMap(data) {
     _hasFlashingSignal(data) {
         if (!data || !data.map_elements) return false;
         const hasSpeedFlash = data.map_elements.some(el =>
-            el.type === 'signal' && (el.speed === 130 || el.speed === 50)
+            el.type === 'signal' && (el.speed === 130 || el.speed === 50 || el.aspect_override === 'flash-green' || el.aspect_override === 'flash-yellow')
         );
         if (hasSpeedFlash) return true;
 
         const cascade = this._computeAbsCascade(data.map_elements);
         for (const info of cascade.values()) {
-            if (info.mode === 'flash-green') return true;
+            if (info.mode === 'flash-green' || info.mode === 'flash-yellow') return true;
         }
         return false;
     },

@@ -38,6 +38,12 @@ let lastSync = null;
 let lastApiData = null;
 let syncIntervalId = null;
 
+// Laatste ONVERANDERDE API-treindata; de MQTT-overlay wordt hier steeds opnieuw overheen gelegd
+let lastTrainData = null;
+let _mqttInFlight = false;
+let _lastRenderedSource = null;
+let _lastMqttClockMin = null; // laatst ontvangen MQTT-speltijd (minuten van de dag)
+
 let _bootStarted = false;
 let _confirmInFlight = false;
 
@@ -95,6 +101,7 @@ async function initApp() {
     console.log("[BOOT] UI ready → starting app");
 
     setupCoreListeners();
+    SimTimMQTT.init();
     await initServers();
 
     startIntervals();
@@ -112,6 +119,9 @@ function startIntervals() {
     setInterval(syncServerClockTime, 60000);
     setInterval(tickLocalClock, 1000);
     setInterval(syncDiagnosticsHealth, 30000);
+    setInterval(syncMqttLive, SimTimMQTT.LIVE_POLL_MS);
+    // Tekenloop alleen actief bij MQTT: geen extra netwerkverkeer, alleen doortellen
+    setInterval(renderMqttFrame, SimTimMQTT.FRAME_MS);
 }
 
 /* ================== SAFE LISTENERS ================== */
@@ -241,6 +251,8 @@ async function confirmNum() {
         state.prevTrain = "";
         state.trainType = "-";
         state.confirmed = true; // geen trein = interval doet niets
+        lastTrainData = null;
+        SimTimMQTT.resetTracking();
         SimRailUI.clearDashboard();
         SimRailUI.updateTrainLabel(state);
         SimRailUI.setStatus('offline');
@@ -392,12 +404,22 @@ function applyTrainData(data) {
         lastSync = Date.now();
     }
 
-    SimRailUI.updateDashboardFields(data);
+    // Andere trein: seinkoppeling van MQTT opnieuw opbouwen
+    if (!lastTrainData || lastTrainData.train_num !== data.train_num) {
+        SimTimMQTT.resetTracking();
+    }
+    lastTrainData = data;
+
+    // MQTT-waarden (indien beschikbaar en gekoppeld) over de API-data leggen
+    const display = SimTimMQTT.overlay(data);
+
+    SimRailUI.updateDashboardFields(display);
     state.trainType = data.train_type || "-";
     SimRailUI.updateTrainLabel(state);
-    // Eerst bijhouden of er een volgend sein is, zodat renderMap de banner meteen meeneemt
-    SimRailUI.updateSignalLoss(data);
-    SimRailUI.renderMap(data);  
+    // Eerst bijhouden of er een volgend sein is, zodat renderMap de banner meteen meeneemt.
+    // Met display: overbrugt MQTT een weggevallen API-sein, dan geen waarschuwing.
+    SimRailUI.updateSignalLoss(display);
+    SimRailUI.renderMap(display);  
     SimRailUI.renderTimetable(data.timetable, data.game_end_station, { serverTime: getCurrentServerTimeHHMM() });
     SimRailUI.updateInfoView(data);
 
@@ -407,9 +429,107 @@ function applyTrainData(data) {
     }
 }
 
+/* ================== MQTT LIVE SYNC (elke LIVE_POLL_MS) ================== */
+async function syncMqttLive() {
+    // Modus API: niets ophalen, wel eenmalig terug naar API-weergave
+    if (SimTimMQTT.mode === 'API') {
+        if (SimTimMQTT.live) {
+            SimTimMQTT.live = null;
+            refreshMqttDisplay();
+        }
+        return;
+    }
+
+    if (_mqttInFlight) return;
+    _mqttInFlight = true;
+
+    try {
+        SimTimMQTT.setLive(await SimRailAPI.getMqttLive());
+    } catch (e) {
+        // Backend kort niet bereikbaar: als "geen MQTT" behandelen
+        SimTimMQTT.setLive(null);
+    } finally {
+        _mqttInFlight = false;
+    }
+
+    refreshMqttDisplay();
+}
+
+/* Tussenframe: kaart en snelheid vloeiend doortellen tussen twee live-updates (geen netwerk) */
+function renderMqttFrame() {
+    if (SimTimMQTT.source !== 'MQTT') return;
+    if (!(lastTrainData && state.train && state.confirmed)) return;
+
+    const display = SimTimMQTT.overlay(lastTrainData);
+    if (display._source !== 'MQTT') return; // bron viel net weg; refreshMqttDisplay handelt dat af
+    const vAct = document.getElementById('v-act');
+    if (vAct) vAct.innerText = display.speed;
+    SimRailUI.renderMap(display);
+    _lastRenderedSource = display._source;
+
+    // Klok tussendoor ook bijwerken, zodat een nieuwe seconde niet op de volgende live-update wacht
+    if (SimTimMQTT.useMqttClock()) tickLocalClock();
+}
+
+/* Snelheid, kaart en klok opnieuw tonen met de laatste MQTT-waarden (zonder nieuwe API-poll) */
+function refreshMqttDisplay() {
+    const hasTrain = !!(lastTrainData && state.train && state.confirmed);
+
+    if (hasTrain) {
+        const display = SimTimMQTT.overlay(lastTrainData);
+        // Alleen opnieuw tekenen als er MQTT-data is of de bron wisselde (API-data verandert hier niet)
+        if (display._source === 'MQTT' || display._source !== _lastRenderedSource) {
+            const vAct = document.getElementById('v-act');
+            if (vAct) vAct.innerText = display.speed;
+            SimRailUI.renderMap(display);
+            _lastRenderedSource = display._source;
+        }
+    } else {
+        SimTimMQTT._updateClockSource(false);
+        SimTimMQTT._setSource('API', 'no train selected');
+    }
+
+    // Klok: MQTT-speltijd als basis voor de bestaande doortellende klok
+    const clock = SimTimMQTT.live && SimTimMQTT.live.clock;
+    if (SimTimMQTT.useMqttClock() && clock) {
+        // time_seconds uit de game komt onregelmatig binnen en springt heen en weer.
+        // Daarom: de MINUUTWISSEL is het ijkpunt (dan is het exact HH:MM:00);
+        // daartussen telt de klok zelf gelijkmatig door.
+        const mqttMin = clock.h * 60 + clock.m;
+
+        // Wat de klok nu zelf (doortellend) toont, in minuten van de dag
+        let shownMin = null;
+        if (serverTime && lastSync) {
+            const cur = new Date(serverTime.getTime() + (Date.now() - lastSync));
+            shownMin = cur.getUTCHours() * 60 + cur.getUTCMinutes();
+        }
+        let driftMin = shownMin === null ? Infinity : Math.abs(mqttMin - shownMin);
+        if (driftMin > 720) driftMin = 1440 - driftMin; // over middernacht heen
+
+        if (_lastMqttClockMin === null || driftMin > 1) {
+            // Eerste keer (of grote afwijking): eenmalig de MQTT-seconden als beginschatting
+            serverTime = new Date(Date.UTC(1970, 0, 1, clock.h, clock.m, clock.s));
+            lastSync = Date.now();
+            _lastMqttClockMin = mqttMin;
+        } else if (mqttMin !== _lastMqttClockMin) {
+            // Nieuwe minuut gemeld: precies op HH:MM:00 zetten
+            serverTime = new Date(Date.UTC(1970, 0, 1, clock.h, clock.m, 0));
+            lastSync = Date.now();
+            _lastMqttClockMin = mqttMin;
+        }
+
+        // Bij elke live-update tekenen (de tekenloop doet het tussendoor)
+        tickLocalClock();
+    } else {
+        _lastMqttClockMin = null;
+    }
+}
+
 /* ================== TIME KEEPING LOGIC ================== */
 async function syncServerClockTime() {
     if (!state.server) return;
+    // Klok komt uit MQTT: niet laten overschrijven door de API-tijd
+    if (SimTimMQTT.useMqttClock()) return;
     try {
         const data = await SimRailAPI.getServerTime(state.server);
         if (data.time) {
@@ -449,6 +569,14 @@ function tickLocalClock() {
     const h = String(hours).padStart(2, '0');
     const m = String(current.getUTCMinutes()).padStart(2, '0');
     const s = current.getUTCSeconds();
+
+    // MQTT-klok is op de seconde nauwkeurig: dan HH:MM:SS, bij de API HH:MM met knipperende dubbele punt
+    if (SimTimMQTT.useMqttClock()) {
+        const sec = String(s).padStart(2, '0');
+        SimRailUI.renderClock(h, `:${m}:${sec}`);
+        return;
+    }
+
     const colon = (s % 2 === 0) 
         ? '<span style="opacity: 1;">:</span>' 
         : '<span style="opacity: 0;">:</span>';
