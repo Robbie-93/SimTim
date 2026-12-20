@@ -251,62 +251,70 @@ def get_train_length_from_api(server_id, train_id):
         
     return 200 # Fallback als de API offline is of herhaaldelijk faalt
 
-train_db = {}
+train_db = {}            # standaard spawnlist (naam ongewijzigd)
+train_db_lublin = {}     # spawnlist voor servers met het Lublin-scenario
 CACHE_DIR = DATA_DIR
 CACHE_FILE = os.path.join(CACHE_DIR, "train_db.json")
+CACHE_FILE_LUBLIN = os.path.join(CACHE_DIR, "train_db_lublin.json")
 TRAIN_DB_URL = "https://wiki.simrail.eu/tips_tricks/spawnlist/maping_2026_processed.json"
+TRAIN_DB_URL_LUBLIN = "https://wiki.simrail.eu/tips_tricks/spawnlist/maping_2026_lublin_processed.json"
 
-def load_train_data():
-    global train_db
-    
+# Servers die de Lublin-spawnlist gebruiken (servercodes, hoofdletterongevoelig). Alle andere servers gebruiken de standaard spawnlist.
+LUBLIN_SERVERS = {"de3", "de11", "cz11", "fr11", "int11", "int5", "int6", "pl11", "pl5"}
+
+
+def _load_spawnlist(url, cache_file, label):
     os.makedirs(CACHE_DIR, exist_ok=True)
     raw_list = None
 
     try:
-        traindb_logger.info("Downloading latest train database...")
-        response = HTTP.get(TRAIN_DB_URL, timeout=10)
+        traindb_logger.info(f"Downloading latest train database ({label})...")
+        response = HTTP.get(url, timeout=10)
         if response.status_code == 200:
             raw_list = response.json()
 
             # Sla lokaal op als cache
-            with open(CACHE_FILE, "w", encoding="utf-8") as f:
+            with open(cache_file, "w", encoding="utf-8") as f:
                 json.dump(raw_list, f, ensure_ascii=False, indent=2)
 
-            traindb_logger.info(f"Cache updated: {CACHE_FILE}")
+            traindb_logger.info(f"Cache updated ({label}): {cache_file}")
         else:
-            traindb_logger.warning(f"Unexpected status {response.status_code} while downloading train database.")
+            traindb_logger.warning(f"Unexpected status {response.status_code} while downloading train database ({label}).")
 
     except Exception as e:
-        traindb_logger.warning(f"Online download failed, falling back to local cache: {e}")
+        traindb_logger.warning(f"Online download failed ({label}), falling back to local cache: {e}")
 
-    # ==========================================================
-    # 2. FALLBACK NAAR LOKALE CACHE
-    # ==========================================================
+    # Fallback naar lokale cache
     if raw_list is None:
         try:
-            traindb_logger.info("Loading local cache...")
-
-            with open(CACHE_FILE, "r", encoding="utf-8") as f:
+            traindb_logger.info(f"Loading local cache ({label})...")
+            with open(cache_file, "r", encoding="utf-8") as f:
                 raw_list = json.load(f)
-
-            traindb_logger.info(f"Local cache loaded: {CACHE_FILE}")
-
+            traindb_logger.info(f"Local cache loaded ({label}): {cache_file}")
         except Exception as e:
-            traindb_logger.error(f"Failed to load local cache, starting without train database: {e}")
+            traindb_logger.error(f"Failed to load local cache ({label}), continuing without it: {e}")
             raw_list = []
 
-    # ==========================================================
-    # 3. CONVERTEER NAAR LOOKUP DATABASE
-    # ==========================================================
+    # Converteer naar lookup op treinnummer
     temp_db = {}
-
     for item in raw_list:
         for num in item.get("numbers", []):
             temp_db[str(num)] = item
 
-    train_db = temp_db
+    traindb_logger.info(f"Loaded {len(temp_db)} train entries ({label}).")
+    return temp_db
 
-    traindb_logger.info(f"Loaded {len(train_db)} train entries.")
+
+def load_train_data():
+    global train_db, train_db_lublin
+    train_db = _load_spawnlist(TRAIN_DB_URL, CACHE_FILE, "default")
+    train_db_lublin = _load_spawnlist(TRAIN_DB_URL_LUBLIN, CACHE_FILE_LUBLIN, "lublin")
+
+
+def get_train_db_for_server(server_id):
+    if str(server_id).lower() in LUBLIN_SERVERS:
+        return train_db_lublin, train_db
+    return train_db, train_db_lublin
 
 def load_vehicles_db():
     global vehicles_db
@@ -709,57 +717,65 @@ def build_platform_elements(map_elements, final_timetable):
         if not candidates:
             continue
 
-        # Disambiguatie: eerst op spoor, dan op perronnummer uit de timetable
-        tt = ph_stops[candidates[0]["station_key"]]
-        if len(candidates) > 1 and tt["track"]:
-            by_track = [c for c in candidates if c["spoor"] == tt["track"]]
-            if by_track:
-                candidates = by_track
-        if len(candidates) > 1 and tt["platform"]:
-            by_perron = [c for c in candidates if c["perron"] == tt["platform"]]
-            if by_perron:
-                candidates = by_perron
-        if len(candidates) > 1:
-            log_key = ("ambiguous", sig["name"], tt["track"], tt["platform"])
-            if log_key not in _PLATFORM_INCOMPLETE_LOGGED:
-                _PLATFORM_INCOMPLETE_LOGGED.add(log_key)
-                platform_logger.info(
-                    f"[{datetime.now().strftime('%H:%M:%S')}] Platform via {sig['name']} not drawn - ambiguous: "
-                    f"{[c['id'] for c in candidates]} (timetable track={tt['track']}, platform={tt['platform']})"
-                )
-            continue
+        # Eén sein kan perrons van meerdere stations bedienen (bv. Świdnik Miasto en
+        # Świdnik Wschód achter hetzelfde sein). Per station apart disambigueren en
+        # tekenen, anders worden ze als "ambiguous" tegen elkaar weggestreept.
+        by_station = {}
+        for c in candidates:
+            by_station.setdefault(c["station_key"], []).append(c)
 
-        rec = candidates[0]
-        if rec["afstand"] is None or not rec["lengte"] or rec["zijde"] not in ("L", "R"):
-            log_key = (rec["id"], rec["direction"], sig["name"])
-            if log_key not in _PLATFORM_INCOMPLETE_LOGGED:
-                _PLATFORM_INCOMPLETE_LOGGED.add(log_key)
-                platform_logger.info(
-                    f"[{datetime.now().strftime('%H:%M:%S')}] Platform {rec['id']} ({rec['direction']}) via "
-                    f"{sig['name']} not drawn - incomplete data "
-                    f"(afstand={rec['afstand']}, lengte={rec['lengte']}, zijde={rec['zijde']})"
-                )
-            continue
-        place_key = (rec["id"], rec["direction"])
-        if place_key in placed_ids:
-            continue
-        placed_ids.add(place_key)
+        for station_key, candidates in by_station.items():
+            # Disambiguatie: eerst op spoor, dan op perronnummer uit de timetable
+            tt = ph_stops[station_key]
+            if len(candidates) > 1 and tt["track"]:
+                by_track = [c for c in candidates if c["spoor"] == tt["track"]]
+                if by_track:
+                    candidates = by_track
+            if len(candidates) > 1 and tt["platform"]:
+                by_perron = [c for c in candidates if c["perron"] == tt["platform"]]
+                if by_perron:
+                    candidates = by_perron
+            if len(candidates) > 1:
+                log_key = ("ambiguous", sig["name"], tt["track"], tt["platform"])
+                if log_key not in _PLATFORM_INCOMPLETE_LOGGED:
+                    _PLATFORM_INCOMPLETE_LOGGED.add(log_key)
+                    platform_logger.info(
+                        f"[{datetime.now().strftime('%H:%M:%S')}] Platform via {sig['name']} not drawn - ambiguous: "
+                        f"{[c['id'] for c in candidates]} (timetable track={tt['track']}, platform={tt['platform']})"
+                    )
+                continue
 
-        head_dist = int(sig["dist"] - rec["afstand"])
-        tail_dist = int(head_dist - rec["lengte"])
-        platforms.append({
-            "type": "platform",
-            "name": rec["station"],
-            "dist": tail_dist,          # sorteersleutel: begin van het perron
-            "start_dist": tail_dist,
-            "end_dist": head_dist,
-            "length": rec["lengte"],
-            "side": rec["zijde"],
-            "perron": rec["perron"],
-            "spoor": rec["spoor"],
-            "signal": sig["name"],
-            "direction": rec["direction"],
-        })
+            rec = candidates[0]
+            if rec["afstand"] is None or not rec["lengte"] or rec["zijde"] not in ("L", "R"):
+                log_key = (rec["id"], rec["direction"], sig["name"])
+                if log_key not in _PLATFORM_INCOMPLETE_LOGGED:
+                    _PLATFORM_INCOMPLETE_LOGGED.add(log_key)
+                    platform_logger.info(
+                        f"[{datetime.now().strftime('%H:%M:%S')}] Platform {rec['id']} ({rec['direction']}) via "
+                        f"{sig['name']} not drawn - incomplete data "
+                        f"(afstand={rec['afstand']}, lengte={rec['lengte']}, zijde={rec['zijde']})"
+                    )
+                continue
+            place_key = (rec["id"], rec["direction"])
+            if place_key in placed_ids:
+                continue
+            placed_ids.add(place_key)
+
+            head_dist = int(sig["dist"] - rec["afstand"])
+            tail_dist = int(head_dist - rec["lengte"])
+            platforms.append({
+                "type": "platform",
+                "name": rec["station"],
+                "dist": tail_dist,          # sorteersleutel: begin van het perron
+                "start_dist": tail_dist,
+                "end_dist": head_dist,
+                "length": rec["lengte"],
+                "side": rec["zijde"],
+                "perron": rec["perron"],
+                "spoor": rec["spoor"],
+                "signal": sig["name"],
+                "direction": rec["direction"],
+            })
 
     return platforms
 
@@ -1489,7 +1505,8 @@ def get_train_data():
             request_logger.debug(f"Server time for {server_id} not yet cached - time-based passing check skipped")
 
         # 6. Voertuigverrijking (Summary / Technical / Consist)
-        train_extra = train_db.get(str(train_num), {})
+        primary_db, fallback_db = get_train_db_for_server(server_id)
+        train_extra = primary_db.get(str(train_num)) or fallback_db.get(str(train_num)) or {}
         raw_vehicles = train_extra.get("vehicles") or []
         enriched_vehicles = []
         lowest_wagon_vmax = 999

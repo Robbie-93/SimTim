@@ -15,7 +15,14 @@
       "power": 1600
     },
     "E186": {
-      "name": "E186",
+      "name": "Traxx E186",
+      "vmax": 140,
+      "service_weight": 84,
+      "max_weight": 2500,
+      "power": 5600
+    },
+    "EU43": {
+      "name": "Traxx EU43",
       "vmax": 140,
       "service_weight": 84,
       "max_weight": 2500,
@@ -118,6 +125,13 @@
       "service_weight": 82,
       "max_weight": 2040,
       "power": 2200
+    },
+    "EN98A": {
+      "name": "EN98A/37WEa",
+      "vmax": 160,
+      "service_weight": 85,
+      "max_weight": null,
+      "power": 1600
     }
   },
   "wagons": {
@@ -307,6 +321,14 @@
       "railway_company": "PKP Cargo"
     },
     "434Z_31514553133-5": {
+      "base_type": "629Z",
+      "wiki_name": "Sgns(s)",
+      "vmax": 120,
+      "length": 20,
+      "service_weight": 18.87,
+      "railway_company": null
+    },
+    "434Z_33514565217-8": {
       "base_type": "629Z",
       "wiki_name": "Sgns(s)",
       "vmax": 120,

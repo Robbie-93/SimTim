@@ -14376,40 +14376,34 @@
       "ET25-002"
     ],
     "brakeRegime": "G",
-    "totalMassTons": 1839,
-    "totalLengthM": 579,
+    "totalMassTons": 1514,
+    "totalLengthM": 404,
     "required": [
       "CP"
     ],
-    "vehicleNormalCount": 26,
+    "vehicleNormalCount": 20,
     "vehicleNightCount": null,
     "vehicles": [
+      "629Z/434Z_31514553133-5:G:30@RandomContainer1x20",
+      "629Z/434Z_31514553133-5:G:70@RandomContainer2040",
+      "629Z/434Z_33514565217-8:G:32@RandomContainer1x40",
       "629Z/230-01_31514508558-7:G:32@RandomContainer1x40",
-      "629Z/230-01_31514508558-7:G:31@RandomContainer2x20",
-      "629Z/230-01_31514508558-7:G:33@RandomContainer1x40",
-      "629Z/629Z_31514960133-0:G:91@RandomContainer3x20",
-      "629Z/629Z_31514960133-0:G:17@RandomContainer202040",
-      "629Z/434Z_33514565217-8:G:26@RandomContainer3x20",
-      "629Z/434Z_33514565217-8:G:42@RandomContainer2040",
-      "629Z/629Z_31514960133-0:G:20@RandomContainer2x40",
-      "629Z/629Z_31514960133-0:G:61@RandomContainer2x20",
-      "629Z/434Z_33514565217-8:G:52@RandomContainer2x20",
-      "629Z/230-01_31514508558-7:G:30@RandomContainer1x20",
-      "629Z/629Z_31514960133-0:G:54@RandomContainer3x20",
-      "629Z/434Z_33514565217-8:G:70@RandomContainer2040",
-      "629Z/230-01_31514508558-7:G:50@RandomContainer2x20",
-      "629Z/629Z_31514960133-0:G:34@RandomContainer402020",
-      "629Z/434Z_31514553133-5:G:41@RandomContainer2x20",
-      "629Z/629Z_31514960133-0:G:72@RandomContainer3x20",
-      "629Z/629Z_31514960133-0:G:31@RandomContainer2x20",
-      "629Z/629Z_31514960133-0:G:21@RandomContainer202040",
-      "629Z/230-01_31514508558-7:G:15@RandomContainer1x20",
-      "629Z/629Z_31514960133-0:G:66@RandomContainer402020",
-      "629Z/629Z_31514960133-0:G:98@RandomContainer4x20",
-      "629Z/629Z_31514960133-0:G:39@RandomContainer2x40",
-      "629Z/629Z_31514960133-0:G:32@RandomContainer2x20",
-      "629Z/230-01_31514508558-7:G:30@RandomContainer1x20",
-      "629Z/434Z_33514565217-8:G:32@RandomContainer1x40"
+      "629Z/434Z_31514553133-5:G:58@RandomContainer2040",
+      "629Z/434Z_31514553133-5:P:58@RandomContainer2x20",
+      "629Z/434Z_31514553133-5:P:63@RandomContainer3x20",
+      "629Z/230-01_31514508558-7:P:30@RandomContainer1x20",
+      "629Z/434Z_33514565217-8:P:61@RandomContainer2x20",
+      "629Z/230-01_31514508558-7:P:30@RandomContainer1x20",
+      "629Z/434Z_31514553133-5:P:68@RandomContainer2040",
+      "629Z/629Z_31514960133-0:P:61@RandomContainer2x20",
+      "629Z/434Z_33514565217-8:P:63@RandomContainer3x20",
+      "629Z/434Z_33514565217-8:P:65@RandomContainer2040",
+      "629Z/434Z_31514553133-5:P:63@RandomContainer3x20",
+      "629Z/629Z_31514960133-0:P:64@RandomContainer3x20",
+      "629Z/230-01_31514508558-7:P:30@RandomContainer1x20",
+      "629Z/629Z_31514960133-0:P:60@RandomContainer202040",
+      "629Z/434Z_33514565217-8:P:30@RandomContainer1x20",
+      "629Z/230-01_31514508558-7:P:32@RandomContainer1x40"
     ]
   },
   {
@@ -23830,6 +23824,23 @@
   },
   {
     "numbers": [
+      "236021"
+    ],
+    "locos": [
+      "EN98A-005"
+    ],
+    "brakeRegime": null,
+    "totalMassTons": 85,
+    "totalLengthM": 43,
+    "required": [
+      "I2"
+    ],
+    "vehicleNormalCount": null,
+    "vehicleNightCount": null,
+    "vehicles": null
+  },
+  {
+    "numbers": [
       "242103"
     ],
     "locos": [
@@ -26060,6 +26071,23 @@
     "totalMassTons": 160,
     "totalLengthM": 31,
     "required": null,
+    "vehicleNormalCount": null,
+    "vehicleNightCount": null,
+    "vehicles": null
+  },
+  {
+    "numbers": [
+      "256001"
+    ],
+    "locos": [
+      "EN98A-003"
+    ],
+    "brakeRegime": null,
+    "totalMassTons": 85,
+    "totalLengthM": 43,
+    "required": [
+      "I2"
+    ],
     "vehicleNormalCount": null,
     "vehicleNightCount": null,
     "vehicles": null
@@ -28903,37 +28931,38 @@
       "BR285-126"
     ],
     "brakeRegime": "G",
-    "totalMassTons": 1684,
-    "totalLengthM": 543,
+    "totalMassTons": 1580,
+    "totalLengthM": 355,
     "required": [
-      "CP",
       "285"
     ],
-    "vehicleNormalCount": 22,
+    "vehicleNormalCount": 24,
     "vehicleNightCount": null,
     "vehicles": [
-      "629Z/434Z_31514553133-5:G:34@RandomContainerAll",
-      "629Z/629Z_31514960133-0:G:36@RandomContainerAll",
-      "629Z/629Z_31514960133-0:G:48@RandomContainerAll",
-      "629Z/629Z_31514960133-0:G:31@RandomContainerAll",
-      "629Z/629Z_31514960133-0:G:38@RandomContainerAll",
-      "629Z/434Z_31514553133-5:G:58@RandomContainerAll",
-      "629Z/434Z_31514553133-5:G:52@RandomContainerAll",
-      "629Z/434Z_31514553133-5:G:51@RandomContainerAll",
-      "629Z/629Z_31514960133-0:G:59@RandomContainerAll",
-      "629Z/434Z_31514553133-5:G:64@RandomContainerAll",
-      "629Z/434Z_31514553133-5:G:44@RandomContainerAll",
-      "629Z/629Z_31514960133-0:G:47@RandomContainerAll",
-      "629Z/629Z_31514960133-0:G:57@RandomContainerAll",
-      "629Z/434Z_31514553133-5:G:35@RandomContainerAll",
-      "629Z/629Z_31514960133-0:G:38@RandomContainerAll",
-      "629Z/434Z_31514553133-5:G:59@RandomContainerAll",
-      "629Z/629Z_31514960133-0:G:53@RandomContainerAll",
-      "629Z/434Z_31514553133-5:G:51@RandomContainerAll",
-      "629Z/629Z_31514960133-0:G:52@RandomContainerAll",
-      "629Z/629Z_31514960133-0:G:48@RandomContainerAll",
-      "629Z/629Z_31514960133-0:G:67@RandomContainerAll",
-      "629Z/629Z_31514960133-0:G:40@RandomContainerAll"
+      "412W/412W_v4_364-9 Variant:G:42@Coal",
+      "412W/412W_v4_364-9 Variant:G:47@Coal",
+      "412W/412W_v4_364-9 Variant:G:40@Coal",
+      "412W/412W_v4_364-9 Variant:G:46@Coal",
+      "412W/412W_v4_364-9 Variant:G:40@Coal",
+      "412W/412W_v4_364-9 Variant:P:41@Coal",
+      "412W/412W_v4_364-9 Variant:P:39@Coal",
+      "412W/412W_v4_364-9 Variant:P:44@Coal",
+      "412W/412W_v4_364-9 Variant:P:44@Coal",
+      "412W/412W_v4_364-9 Variant:P:41@Coal",
+      "412W/412W_v4_364-9 Variant:P:47@Coal",
+      "412W/412W_v4_364-9 Variant:P:41@Coal",
+      "412W/412W_v4_364-9 Variant:P:42@Coal",
+      "412W/412W_v4_364-9 Variant:P:44@Coal",
+      "412W/412W_v4_364-9 Variant:P:41@Coal",
+      "412W/412W_v4_364-9 Variant:P:41@Coal",
+      "412W/412W_v4_364-9 Variant:P:39@Coal",
+      "412W/412W_v4_364-9 Variant:P:40@Coal",
+      "412W/412W_v4_364-9 Variant:P:46@Coal",
+      "412W/412W_v4_364-9 Variant:P:41@Coal",
+      "412W/412W_v4_364-9 Variant:P:46@Coal",
+      "412W/412W_v4_364-9 Variant:P:43@Coal",
+      "412W/412W_v4_364-9 Variant:P:43@Coal",
+      "412W/412W_v4_364-9 Variant:P:40@Coal"
     ]
   },
   {
@@ -32892,7 +32921,7 @@
       "424094"
     ],
     "locos": [
-      "BR285-128"
+      "BR285-121"
     ],
     "brakeRegime": "G",
     "totalMassTons": 2018,
@@ -33116,6 +33145,445 @@
     "vehicleNormalCount": null,
     "vehicleNightCount": null,
     "vehicles": null
+  },
+  {
+    "numbers": [
+      "434001"
+    ],
+    "locos": [
+      "E186-133"
+    ],
+    "brakeRegime": "G",
+    "totalMassTons": 1858,
+    "totalLengthM": 383,
+    "required": null,
+    "vehicleNormalCount": 26,
+    "vehicleNightCount": null,
+    "vehicles": [
+      "412W/412W_v4_364-9 Variant:G:49@Sand",
+      "412W/412W_v4_364-9 Variant:G:52@Sand",
+      "412W/412W_v4_364-9 Variant:G:47@Sand",
+      "412W/412W_v4_364-9 Variant:G:49@Sand",
+      "412W/412W_v4_364-9 Variant:G:50@Sand",
+      "412W/412W_v4_364-9 Variant:P:45@Sand",
+      "412W/412W_v4_364-9 Variant:P:48@Sand",
+      "412W/412W_v4_364-9 Variant:P:46@Sand",
+      "412W/412W_v4_364-9 Variant:P:50@Sand",
+      "412W/412W_v4_364-9 Variant:P:51@Sand",
+      "412W/412W_v4_364-9 Variant:P:47@Sand",
+      "412W/412W_v4_364-9 Variant:P:49@Sand",
+      "412W/412W_v4_364-9 Variant:P:51@Sand",
+      "412W/412W_v4_364-9 Variant:P:49@Sand",
+      "412W/412W_v4_364-9 Variant:P:47@Sand",
+      "412W/412W_v4_364-9 Variant:P:46@Sand",
+      "412W/412W_v4_364-9 Variant:P:47@Sand",
+      "412W/412W_v4_364-9 Variant:P:46@Sand",
+      "412W/412W_v4_364-9 Variant:P:49@Sand",
+      "412W/412W_v4_364-9 Variant:P:45@Sand",
+      "412W/412W_v4_364-9 Variant:P:50@Sand",
+      "412W/412W_v4_364-9 Variant:P:47@Sand",
+      "412W/412W_v4_364-9 Variant:P:46@Sand",
+      "412W/412W_v4_364-9 Variant:P:50@Sand",
+      "412W/412W_v4_364-9 Variant:P:50@Sand",
+      "412W/412W_v4_364-9 Variant:P:48@Sand"
+    ]
+  },
+  {
+    "numbers": [
+      "434003"
+    ],
+    "locos": [
+      "EU07-193",
+      "EU07-096"
+    ],
+    "brakeRegime": "G",
+    "totalMassTons": 2162,
+    "totalLengthM": 423,
+    "required": [
+      "CP"
+    ],
+    "vehicleNormalCount": 29,
+    "vehicleNightCount": null,
+    "vehicles": [
+      "441V/441V_31516635283-3:G:46@Sand",
+      "441V/441V_31516635283-3:G:44@Sand",
+      "441V/441V_31516635283-3:G:45@Sand",
+      "441V/441V_31516635283-3:G:46@Sand",
+      "441V/441V_31516635283-3:G:45@Sand",
+      "441V/441V_31516635283-3:P:48@Sand",
+      "441V/441V_31516635283-3:P:47@Sand",
+      "441V/441V_31516635283-3:P:43@Sand",
+      "441V/441V_31516635283-3:P:43@Sand",
+      "441V/441V_31516635283-3:P:45@Sand",
+      "441V/441V_31516635283-3:P:44@Sand",
+      "441V/441V_31516635283-3:P:47@Sand",
+      "441V/441V_31516635283-3:P:43@Sand",
+      "441V/441V_31516635283-3:P:42@Sand",
+      "441V/441V_31516635283-3:P:44@Sand",
+      "441V/441V_31516635283-3:P:47@Sand",
+      "441V/441V_31516635283-3:P:45@Sand",
+      "441V/441V_31516635283-3:P:46@Sand",
+      "441V/441V_31516635283-3:P:44@Sand",
+      "441V/441V_31516635283-3:P:44@Sand",
+      "441V/441V_31516635283-3:P:42@Sand",
+      "441V/441V_31516635283-3:P:44@Sand",
+      "441V/441V_31516635283-3:P:48@Sand",
+      "441V/441V_31516635283-3:P:44@Sand",
+      "441V/441V_31516635283-3:P:46@Sand",
+      "441V/441V_31516635283-3:P:48@Sand",
+      "441V/441V_31516635283-3:P:45@Sand",
+      "441V/441V_31516635283-3:P:47@Sand",
+      "441V/441V_31516635283-3:P:44@Sand"
+    ]
+  },
+  {
+    "numbers": [
+      "434005"
+    ],
+    "locos": [
+      "163 035"
+    ],
+    "brakeRegime": "G",
+    "totalMassTons": 1519,
+    "totalLengthM": 312,
+    "required": [
+      "163"
+    ],
+    "vehicleNormalCount": 21,
+    "vehicleNightCount": null,
+    "vehicles": [
+      "408S/408S:G:42@Sand",
+      "408S/408S:G:47@Sand",
+      "408S/408S:G:45@Sand",
+      "408S/408S:G:41@Sand",
+      "408S/408S:G:47@Sand",
+      "408S/408S:P:43@Sand",
+      "408S/408S:P:43@Sand",
+      "408S/408S:P:42@Sand",
+      "408S/408S:P:41@Sand",
+      "408S/408S:P:45@Sand",
+      "408S/408S:P:42@Sand",
+      "408S/408S:P:46@Sand",
+      "408S/408S:P:42@Sand",
+      "408S/408S:P:42@Sand",
+      "408S/408S:P:47@Sand",
+      "408S/408S:P:44@Sand",
+      "408S/408S:P:47@Sand",
+      "408S/408S:P:48@Sand",
+      "408S/408S:P:48@Sand",
+      "408S/408S:P:45@Sand",
+      "408S/408S:P:44@Sand"
+    ]
+  },
+  {
+    "numbers": [
+      "434007"
+    ],
+    "locos": [
+      "ET22-1163"
+    ],
+    "brakeRegime": "G",
+    "totalMassTons": 1941,
+    "totalLengthM": 426,
+    "required": [
+      "CP"
+    ],
+    "vehicleNormalCount": 33,
+    "vehicleNightCount": null,
+    "vehicles": [
+      "406Ra/406Ra_33510079375-1:G:35@HeatingOil",
+      "406Ra/406Ra_33510079375-1:G:29@HeatingOil",
+      "406Ra/406Ra_33517881520-5:G:35@HeatingOil",
+      "406Ra/406Ra_33510079375-1:G:30@HeatingOil",
+      "406Ra/406Ra_33517881520-5:G:31@HeatingOil",
+      "406Ra/406Ra_33510079375-1:P:33@HeatingOil",
+      "406Ra/406Ra_33517980031-3:P:33@HeatingOil",
+      "406Ra/406Ra_33517881520-5:P:35@HeatingOil",
+      "406Ra/406Ra_33517982861-1:P:30@HeatingOil",
+      "406Ra/406Ra_33510079375-1:P:32@HeatingOil",
+      "406Ra/406Ra_33517980031-3:P:35@HeatingOil",
+      "406Ra/406Ra_33510079375-1:P:31@HeatingOil",
+      "406Ra/406Ra_34517981215-0:P:34@HeatingOil",
+      "406Ra/406Rb_84517862699-8:P:35@HeatingOil",
+      "406Ra/406Ra_33517980031-3:P:34@HeatingOil",
+      "406Ra/406Ra_33517881520-5:P:31@HeatingOil",
+      "406Ra/406Ra_33517980031-3:P:33@HeatingOil",
+      "406Ra/406Rb_84517862699-8:P:34@HeatingOil",
+      "406Ra/406Ra_33517881520-5:P:30@HeatingOil",
+      "406Ra/406Ra_33517982861-1:P:32@HeatingOil",
+      "406Ra/406Ra_34517981215-0:P:29@HeatingOil",
+      "406Ra/406Ra_34517981215-0:P:30@HeatingOil",
+      "406Ra/406Ra_34517981215-0:P:30@HeatingOil",
+      "406Ra/406Ra_33517881520-5:P:34@HeatingOil",
+      "406Ra/406Rb_84517862699-8:P:34@HeatingOil",
+      "406Ra/406Ra_33517881520-5:P:33@HeatingOil",
+      "406Ra/406Ra_33517980031-3:P:31@HeatingOil",
+      "406Ra/406Ra_34517981215-0:P:32@HeatingOil",
+      "406Ra/406Ra_33517982861-1:P:30@HeatingOil",
+      "406Ra/406Ra_33517982861-1:P:35@HeatingOil",
+      "406Ra/406Ra_33517982861-1:P:30@HeatingOil",
+      "406Ra/406Rb_84517862699-8:P:32@HeatingOil",
+      "406Ra/406Rb_84517862699-8:P:30@HeatingOil"
+    ]
+  },
+  {
+    "numbers": [
+      "434009"
+    ],
+    "locos": [
+      "E186-250"
+    ],
+    "brakeRegime": "G",
+    "totalMassTons": 1071,
+    "totalLengthM": 417,
+    "required": null,
+    "vehicleNormalCount": 20,
+    "vehicleNightCount": null,
+    "vehicles": [
+      "424Z/424Z_brazowy:P:25@Gas_pipeline",
+      "424Z/424Z_brazowy:P:27@Gas_pipeline",
+      "424Z/424Z:P:28@Gas_pipeline",
+      "424Z/424Z_brazowy:P:29@Gas_pipeline",
+      "424Z/424Z_brazowy:P:28@Gas_pipeline",
+      "424Z/424Z_brazowy:P:27@Gas_pipeline",
+      "424Z/424Z_brazowy:P:26@Gas_pipeline",
+      "424Z/424Z_brazowy:P:23@Gas_pipeline",
+      "424Z/424Z_brazowy:P:23@Gas_pipeline",
+      "424Z/424Z_brazowy:P:23@Gas_pipeline",
+      "424Z/424Z_brazowy:P:28@Gas_pipeline",
+      "424Z/424Z_brazowy:P:25@Gas_pipeline",
+      "424Z/424Z_brazowy:P:25@Gas_pipeline",
+      "424Z/424Z_brazowy:P:24@Gas_pipeline",
+      "424Z/424Z_brazowy:P:26@Gas_pipeline",
+      "424Z/424Z_brazowy:P:23@Gas_pipeline",
+      "424Z/424Z:P:27@Gas_pipeline",
+      "424Z/424Z:P:28@Gas_pipeline",
+      "424Z/424Z:P:29@Gas_pipeline",
+      "424Z/424Z_brazowy:P:23@Gas_pipeline"
+    ]
+  },
+  {
+    "numbers": [
+      "434011"
+    ],
+    "locos": [
+      "E6ACTadb-027"
+    ],
+    "brakeRegime": "G",
+    "totalMassTons": 2229,
+    "totalLengthM": 443,
+    "required": null,
+    "vehicleNormalCount": 30,
+    "vehicleNightCount": null,
+    "vehicles": [
+      "408S/408S:G:46@Sand",
+      "408S/408S:G:45@Sand",
+      "408S/408S:G:44@Sand",
+      "408S/408S:G:43@Sand",
+      "408S/408S:G:45@Sand",
+      "408S/408S:P:46@Sand",
+      "408S/408S:P:46@Sand",
+      "408S/408S:P:46@Sand",
+      "408S/408S:P:44@Sand",
+      "408S/408S:P:53@Sand",
+      "408S/408S:P:43@Sand",
+      "408S/408S:P:47@Sand",
+      "408S/408S:P:46@Sand",
+      "408S/408S:P:46@Sand",
+      "408S/408S:P:50@Sand",
+      "408S/408S:P:49@Sand",
+      "408S/408S:P:45@Sand",
+      "408S/408S:P:47@Sand",
+      "408S/408S:P:45@Sand",
+      "408S/408S:P:48@Sand",
+      "408S/408S:P:47@Sand",
+      "408S/408S:P:48@Sand",
+      "408S/408S:P:45@Sand",
+      "408S/408S:P:44@Sand",
+      "408S/408S:P:43@Sand",
+      "408S/408S:P:45@Sand",
+      "408S/408S:P:49@Sand",
+      "408S/408S:P:48@Sand",
+      "408S/408S:P:49@Sand",
+      "408S/408S:P:47@Sand"
+    ]
+  },
+  {
+    "numbers": [
+      "434015"
+    ],
+    "locos": [
+      "ET22-836"
+    ],
+    "brakeRegime": "G",
+    "totalMassTons": 1837,
+    "totalLengthM": 370,
+    "required": [
+      "CP"
+    ],
+    "vehicleNormalCount": 26,
+    "vehicleNightCount": null,
+    "vehicles": [
+      "441V/441V_31516635512-5:G:44@Ballast",
+      "441V/441V_31516635512-5:G:41@Ballast",
+      "441V/441V_31516635512-5:G:43@Ballast",
+      "441V/441V_31516635512-5:G:44@Ballast",
+      "441V/441V_31516635512-5:G:42@Ballast",
+      "441V/441V_31516635512-5:P:42@Ballast",
+      "441V/441V_31516635512-5:P:39@Ballast",
+      "441V/441V_31516635512-5:P:44@Ballast",
+      "441V/441V_31516635512-5:P:41@Ballast",
+      "441V/441V_31516635512-5:P:41@Ballast",
+      "441V/441V_31516635512-5:P:40@Ballast",
+      "441V/441V_31516635512-5:P:45@Ballast",
+      "441V/441V_31516635512-5:P:45@Ballast",
+      "441V/441V_31516635512-5:P:44@Ballast",
+      "441V/441V_31516635512-5:P:42@Ballast",
+      "441V/441V_31516635512-5:P:44@Ballast",
+      "441V/441V_31516635512-5:P:39@Ballast",
+      "441V/441V_31516635512-5:P:45@Ballast",
+      "441V/441V_31516635512-5:P:36@Ballast",
+      "441V/441V_31516635512-5:P:42@Ballast",
+      "441V/441V_31516635512-5:P:39@Ballast",
+      "441V/441V_31516635512-5:P:43@Ballast",
+      "441V/441V_31516635512-5:P:41@Ballast",
+      "441V/441V_31516635512-5:P:42@Ballast",
+      "441V/441V_31516635512-5:P:41@Ballast",
+      "441V/441V_31516635512-5:P:44@Ballast"
+    ]
+  },
+  {
+    "numbers": [
+      "434017"
+    ],
+    "locos": [
+      "163 045"
+    ],
+    "brakeRegime": "P",
+    "totalMassTons": 804,
+    "totalLengthM": 522,
+    "required": [
+      "163"
+    ],
+    "vehicleNormalCount": 36,
+    "vehicleNightCount": null,
+    "vehicles": [
+      "412W/412W_33515356394-5:P:0",
+      "412W/412W_33515356394-5:P:0",
+      "412W/412W_33515356394-5:P:0",
+      "412W/412W_33565300177-6:P:0",
+      "412W/412W_33565300177-6:P:0",
+      "412W/412W_33515356394-5:P:0",
+      "412W/412W_33515356394-5:P:0",
+      "412W/412W_33565300177-6:P:0",
+      "412W/412W_33565300177-6:P:0",
+      "412W/412W_33515356394-5:P:0",
+      "412W/412W_33515356394-5:P:0",
+      "412W/412W_33515356394-5:P:0",
+      "412W/412W_33565300177-6:P:0",
+      "412W/412W_33565300177-6:P:0",
+      "412W/412W_33515356394-5:P:0",
+      "412W/412W_33515356394-5:P:0",
+      "412W/412W_33515356394-5:P:0",
+      "412W/412W_33565300177-6:P:0",
+      "412W/412W_33565300177-6:P:0",
+      "412W/412W_33565300177-6:P:0",
+      "412W/412W_33565300177-6:P:0",
+      "412W/412W_33515356394-5:P:0",
+      "412W/412W_33515356394-5:P:0",
+      "412W/412W_33515356394-5:P:0",
+      "412W/412W_33515356394-5:P:0",
+      "412W/412W_33565300118-0:P:0",
+      "412W/412W_33565300118-0:P:0",
+      "412W/412W_33565300118-0:P:0",
+      "412W/412W_33565300118-0:P:0",
+      "412W/412W_33565300118-0:P:0",
+      "412W/412W_33565300177-6:P:0",
+      "412W/412W_33515356394-5:P:0",
+      "412W/412W_33565300118-0:P:0",
+      "412W/412W_33565300118-0:P:0",
+      "412W/412W_33565300177-6:P:0",
+      "412W/412W_33565300177-6:P:0"
+    ]
+  },
+  {
+    "numbers": [
+      "434019"
+    ],
+    "locos": [
+      "EU07-153",
+      "EU07-070"
+    ],
+    "brakeRegime": "G",
+    "totalMassTons": 2105,
+    "totalLengthM": 529,
+    "required": null,
+    "vehicleNormalCount": 25,
+    "vehicleNightCount": null,
+    "vehicles": [
+      "424Z/424Z:G:52@Tie",
+      "424Z/424Z:G:55@Tie",
+      "424Z/424Z:G:57@Tie",
+      "424Z/424Z_brazowy:G:55@Tie",
+      "424Z/424Z_brazowy:G:51@Tie",
+      "424Z/424Z_brazowy:P:51@Tie",
+      "424Z/424Z_brazowy:P:53@Tie",
+      "424Z/424Z_brazowy:P:55@Tie",
+      "424Z/424Z:P:57@Tie",
+      "424Z/424Z:P:56@Tie",
+      "424Z/424Z_brazowy:P:55@Tie",
+      "424Z/424Z_brazowy:P:57@Tie",
+      "424Z/424Z_brazowy:P:56@Tie",
+      "424Z/424Z_brazowy:P:51@Tie",
+      "424Z/424Z_brazowy:P:51@Tie",
+      "424Z/424Z_brazowy:P:57@Tie",
+      "424Z/424Z_brazowy:P:54@Tie",
+      "424Z/424Z_brazowy:P:54@Tie",
+      "424Z/424Z_brazowy:P:56@Tie",
+      "424Z/424Z_brazowy:P:52@Tie",
+      "424Z/424Z_brazowy:P:54@Tie",
+      "424Z/424Z:P:55@Tie",
+      "424Z/424Z:P:54@Tie",
+      "424Z/424Z:P:52@Tie",
+      "424Z/424Z_brazowy:P:57@Tie"
+    ]
+  },
+  {
+    "numbers": [
+      "434023"
+    ],
+    "locos": [
+      "EU43-005"
+    ],
+    "brakeRegime": "G",
+    "totalMassTons": 1547,
+    "totalLengthM": 437,
+    "required": null,
+    "vehicleNormalCount": 21,
+    "vehicleNightCount": null,
+    "vehicles": [
+      "424Z/424Z:G:43@Concrete_slab",
+      "424Z/424Z:G:44@Concrete_slab",
+      "424Z/424Z:G:49@Concrete_slab",
+      "424Z/424Z:G:49@Concrete_slab",
+      "424Z/424Z:G:43@Concrete_slab",
+      "424Z/424Z:P:43@Concrete_slab",
+      "424Z/424Z:P:44@Concrete_slab",
+      "424Z/424Z:P:45@Concrete_slab",
+      "424Z/424Z:P:48@Concrete_slab",
+      "424Z/424Z:P:49@Concrete_slab",
+      "424Z/424Z:P:44@Concrete_slab",
+      "424Z/424Z:P:46@Concrete_slab",
+      "424Z/424Z:P:44@Concrete_slab",
+      "424Z/424Z:P:47@Concrete_slab",
+      "424Z/424Z:P:49@Concrete_slab",
+      "424Z/424Z:P:43@Concrete_slab",
+      "424Z/424Z:P:47@Concrete_slab",
+      "424Z/424Z:P:48@Concrete_slab",
+      "424Z/424Z:P:48@Concrete_slab",
+      "424Z/424Z:P:49@Concrete_slab",
+      "424Z/424Z:P:47@Concrete_slab"
+    ]
   },
   {
     "numbers": [
@@ -51632,7 +52100,7 @@
       "710002"
     ],
     "locos": [
-      "E186-248"
+      "E186-242"
     ],
     "brakeRegime": "G",
     "totalMassTons": 1355,
@@ -51823,7 +52291,7 @@
       "710010"
     ],
     "locos": [
-      "E186-242"
+      "E186-248"
     ],
     "brakeRegime": "G",
     "totalMassTons": 1516,
@@ -54652,46 +55120,6 @@
       "814024"
     ],
     "locos": [
-      "EU43-003"
-    ],
-    "brakeRegime": "G",
-    "totalMassTons": 1582,
-    "totalLengthM": 355,
-    "required": null,
-    "vehicleNormalCount": 24,
-    "vehicleNightCount": null,
-    "vehicles": [
-      "412W/412W_v4_364-9_b Variant:G:40@Coal",
-      "412W/412W_v4_364-9_b Variant:G:44@Coal",
-      "412W/412W_v4_364-9 Variant:G:44@Coal",
-      "412W/412W_v4_364-9 Variant:G:45@Coal",
-      "412W/412W_33565300118-0:G:43@Coal",
-      "412W/412W_v4_364-9 Variant:P:45@Coal",
-      "412W/412W_v4_364-9 Variant:P:44@Coal",
-      "412W/412W_33565300177-6:P:40@Coal",
-      "412W/412W_33565300118-0:P:39@Coal",
-      "412W/412W_33565300177-6:P:41@Coal",
-      "412W/412W_33565300177-6:P:41@Coal",
-      "412W/412W_33565300177-6:P:39@Coal",
-      "412W/412W_33565300177-6:P:39@Coal",
-      "412W/412W_v4_364-9 Variant:P:42@Coal",
-      "412W/412W_33515356394-5:P:43@Coal",
-      "412W/412W_33565300118-0:P:44@Coal",
-      "412W/412W_33565300118-0:P:44@Coal",
-      "412W/412W_33565300118-0:P:45@Coal",
-      "412W/412W_33565300118-0:P:45@Coal",
-      "412W/412W_v4_364-9_b Variant:P:45@Coal",
-      "412W/412W_33565300177-6:P:43@Coal",
-      "412W/412W_33515356394-5:P:41@Coal",
-      "412W/412W_33515356394-5:P:43@Coal",
-      "412W/412W_33565300177-6:P:39@Coal"
-    ]
-  },
-  {
-    "numbers": [
-      "814030"
-    ],
-    "locos": [
       "E6ACTa-016"
     ],
     "brakeRegime": "P",
@@ -54736,6 +55164,46 @@
       "406Ra/406Ra_33510079375-1:P:0",
       "406Ra/406Ra_33510079375-1:P:0",
       "406Ra/406Ra_33510079375-1:P:0"
+    ]
+  },
+  {
+    "numbers": [
+      "814030"
+    ],
+    "locos": [
+      "E186-250"
+    ],
+    "brakeRegime": "G",
+    "totalMassTons": 1582,
+    "totalLengthM": 355,
+    "required": null,
+    "vehicleNormalCount": 24,
+    "vehicleNightCount": null,
+    "vehicles": [
+      "412W/412W_v4_364-9_b Variant:G:40@Coal",
+      "412W/412W_v4_364-9_b Variant:G:44@Coal",
+      "412W/412W_v4_364-9 Variant:G:44@Coal",
+      "412W/412W_v4_364-9 Variant:G:45@Coal",
+      "412W/412W_33565300118-0:G:43@Coal",
+      "412W/412W_v4_364-9 Variant:P:45@Coal",
+      "412W/412W_v4_364-9 Variant:P:44@Coal",
+      "412W/412W_33565300177-6:P:40@Coal",
+      "412W/412W_33565300118-0:P:39@Coal",
+      "412W/412W_33565300177-6:P:41@Coal",
+      "412W/412W_33565300177-6:P:41@Coal",
+      "412W/412W_33565300177-6:P:39@Coal",
+      "412W/412W_33565300177-6:P:39@Coal",
+      "412W/412W_v4_364-9 Variant:P:42@Coal",
+      "412W/412W_33515356394-5:P:43@Coal",
+      "412W/412W_33565300118-0:P:44@Coal",
+      "412W/412W_33565300118-0:P:44@Coal",
+      "412W/412W_33565300118-0:P:45@Coal",
+      "412W/412W_33565300118-0:P:45@Coal",
+      "412W/412W_v4_364-9_b Variant:P:45@Coal",
+      "412W/412W_33565300177-6:P:43@Coal",
+      "412W/412W_33515356394-5:P:41@Coal",
+      "412W/412W_33515356394-5:P:43@Coal",
+      "412W/412W_33565300177-6:P:39@Coal"
     ]
   },
   {
